@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -16,7 +15,7 @@ static class Program {
         }
         if(args.Length==4&&args[0]=="--shell-test")return ShellTest(args);
         using var single=new System.Threading.Mutex(true,@"Local\ExplorerFlick-dot",out bool first);
-        if(!first){MessageBox.Show("Explorer Flick уже запущен.");return 2;}
+        if(!first){MessageBox.Show("Flick Explorer is already running.");return 2;}
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
         var win=new MainWindow();return app.Run(win);
     }
@@ -51,23 +50,23 @@ sealed class MainWindow : Window {
     SlingAim? ghost;
     ImageSource? icon;
     bool armed=false,busy=false,captured=false,cancelled=false,moveGesture=false;
-    readonly Button button=new(){Content="Включить",Height=38,Width=140};
-    readonly TextBlock state=new(){Text="Выключено.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,16,0,0)};
+    readonly Button button=new(){Content="Enable",Height=38,Width=140};
+    readonly TextBlock state=new(){Text="Disabled.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,16,0,0)};
     public MainWindow(){
-        Title="Explorer Flick · v0.8";Width=490;Height=290;ResizeMode=ResizeMode.CanMinimize;
+        Title="Flick Explorer";Width=490;Height=290;ResizeMode=ResizeMode.CanMinimize;
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         var panel=new StackPanel{Margin=new Thickness(22)};
-        panel.Children.Add(new TextBlock{Text="Бросок файлов между окнами",FontSize=21,FontWeight=FontWeights.SemiBold});
-        panel.Children.Add(new TextBlock{Text="Выдели файлы в Проводнике. Alt + ЛКМ копирует. Alt + Shift + ЛКМ перемещает. Зажми клавиши до начала, оттяни мышь от цели и отпусти ЛКМ первым. Esc отменяет. Совпадающие имена получают номер; существующие файлы не заменяются.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,12)});
+        panel.Children.Add(new TextBlock{Text="Flick files between windows",FontSize=21,FontWeight=FontWeights.SemiBold});
+        panel.Children.Add(new TextBlock{Text="Select files in File Explorer. Hold Alt and the left mouse button to copy, or Alt + Shift and the left mouse button to move. Pull away from the destination and release the mouse button first. Press Esc to cancel. Existing files are never overwritten.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,12,0,12)});
         button.HorizontalAlignment=HorizontalAlignment.Left;panel.Children.Add(button);panel.Children.Add(state);Content=panel;
         button.Click+=(_,_)=>Toggle();Closing+=(_,_)=>StopHook();
     }
     void Toggle() {
-        if(armed){if(captured)return;StopHook();state.Text="Выключено.";button.Content="Включить";return;}
+        if(armed){if(captured)return;StopHook();state.Text="Disabled.";button.Content="Enable";return;}
         callback=OnMouse;
         hook=Win.SetWindowsHookEx(Win.MouseLL,callback,Win.GetModuleHandle(null),0);
-        if(hook==0){state.Text="Не удалось включить: "+new Win32Exception(Marshal.GetLastWin32Error()).Message;return;}
-        armed=true;button.Content="Выключить";state.Text="Включено. Перейди в Проводник. Закрой окно, чтобы выйти.";
+        if(hook==0){state.Text="Could not enable the mouse gesture. Windows error: "+Marshal.GetLastWin32Error();return;}
+        armed=true;button.Content="Disable";state.Text="Enabled. Switch to File Explorer. Close this window to quit.";
     }
     void StopHook(){armed=false;captured=false;CloseGhost();if(hook!=0){Win.UnhookWindowsHookEx(hook);hook=0;}}
     void CloseGhost(){var item=ghost;ghost=null;item?.Close();}
@@ -85,7 +84,7 @@ sealed class MainWindow : Window {
             if(armedSource==null||armedSource.Files.Length==0)return;
             icon=FileVisual.Icon(armedSource.Files[0]);
             if(armed&&captured&&!cancelled&&id==generation){ghost=new SlingAim(from,PhysicalCursor,icon,armedSource.Files.Length,moveGesture);ghost.Show();}
-        } catch(Exception ex){state.Text="Не удалось прочитать выделение: "+ex.GetType().Name;}
+        } catch(Exception ex){state.Text="Could not read the selected files: "+ex.GetType().Name;}
     }
     nint OnMouse(int n,nint w,nint l){
         if(n<0||!armed)return Win.CallNextHookEx(hook,n,w,l);
@@ -118,15 +117,15 @@ sealed class MainWindow : Window {
     }
     async void Resolve(nint h,Point a,Point b,bool move) {
         try {
-            if(!armed||!Win.Explorer(h)||Win.GetForegroundWindow()!=h){state.Text="Жест отменён.";return;}
+            if(!armed||!Win.Explorer(h)||Win.GetForegroundWindow()!=h){state.Text="Gesture canceled.";return;}
             var list=ShellView.Read(h);var now=list.SingleOrDefault(v=>v.Handle==h);
             var selection=armedSource??(move?null:now);
             if(now==null||selection==null||selection.Files.Length==0||!SamePath(now.Directory,selection.Directory)||
                 !now.Files.SequenceEqual(selection.Files,StringComparer.OrdinalIgnoreCase)){
-                state.Text="Жест отменён: выделение не подтверждено.";return;
+                state.Text="Gesture canceled: could not confirm the selection.";return;
             }
             var shot=Shot.FromPull(a,b);
-            if(shot==null){state.Text="Слишком слабый бросок. Файлы не изменены.";return;}
+            if(shot==null){state.Text="Pull farther to flick. No files changed.";return;}
             var targets=list.Where(v=>v.Handle!=h&&!SamePath(v.Directory,selection.Directory)).ToDictionary(v=>v.Handle);
             var flight=new BouncePath(shot.Value,Win.MonitorBounds(a));
             var flying=new BallisticOverlay(flight,icon??FileVisual.Icon(selection.Files[0]),selection.Files.Length,
@@ -140,15 +139,15 @@ sealed class MainWindow : Window {
                 ()=>!armed||Win.GetForegroundWindow()!=h||Win.Pressed(Win.Esc));
             flying.Show();CloseGhost();
             var id=await flying.Outcome.Task;
-            if(id==0){state.Text="Промах или отмена. Файлы не изменены.";return;}
+            if(id==0){state.Text="Missed or canceled. No files changed.";return;}
             var target=targets[id];
             if(!armed||Win.Pressed(Win.Esc)||!ShellView.Read().Any(v=>v.Handle==target.Handle&&SamePath(v.Directory,target.Directory))){
-                state.Text="Цель недоступна. Файлы не изменены.";return;
+                state.Text="Destination unavailable. No files changed.";return;
             }
-            state.Text=move?"Перемещаю…":"Копирую…";
+            state.Text=move?"Moving...":"Copying...";
             var result=await Task.Run(()=>move?Flick.Move(selection.Files,target.Directory):Flick.Copy(selection.Files,target.Directory));
-            state.Text=$"{(move?"Перемещено":"Скопировано")}: {result.Copied}. Пропущено: {result.Skipped}. Ошибок: {result.Failed}.";
-        } catch(Exception ex){state.Text="Операция остановлена: "+ex.GetType().Name;}
+            state.Text=$"{(move?"Moved":"Copied")}: {result.Copied}. Skipped: {result.Skipped}. Failed: {result.Failed}.";
+        } catch(Exception ex){state.Text="Operation stopped: "+ex.GetType().Name;}
         finally{CloseGhost();armedSource=null;icon=null;busy=false;}
     }
     static bool SamePath(string a,string b)=>string.Equals(a,b,StringComparison.OrdinalIgnoreCase);

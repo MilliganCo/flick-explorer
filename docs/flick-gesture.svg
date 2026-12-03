@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="324" viewBox="0 0 920 324" role="img" aria-labelledby="title description">
+  <title id="title">Flick Explorer slingshot gesture</title>
+  <desc id="description">Two local folder windows with a file flying in an arc from source to destination. Alt copies; Alt plus Shift moves.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#122344"/><stop offset="1" stop-color="#0b1120"/></linearGradient>
+    <linearGradient id="flight"><stop stop-color="#8ce7fc"/><stop offset="1" stop-color="#a491ff"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#90b6ee" stroke-opacity=".09"/></pattern>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L9 5L1 9" fill="none" stroke="#a491ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect x="1" y="1" width="918" height="322" rx="24" fill="url(#bg)" stroke="#304462"/>
+  <rect x="18" y="18" width="884" height="288" rx="18" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="44" y="48" fill="#9db0d1" font-size="12" font-weight="700" letter-spacing="3">THE FLICK GESTURE</text>
+    <g fill="#162745" stroke="#467199">
+      <rect x="45" y="126" width="258" height="112" rx="12"/><rect x="617" y="126" width="258" height="112" rx="12"/>
+    </g>
+    <g stroke="#385777"><path d="M45 155H303"/><path d="M617 155H875"/></g>
+    <g fill="#83add4"><circle cx="60" cy="140" r="3"/><circle cx="70" cy="140" r="3"/><circle cx="80" cy="140" r="3"/><circle cx="632" cy="140" r="3"/><circle cx="642" cy="140" r="3"/><circle cx="652" cy="140" r="3"/></g>
+    <g fill="#dbeafe" font-size="12" font-weight="600"><text x="96" y="145">Source folder</text><text x="668" y="145">Destination folder</text></g>
+    <rect x="56" y="174" width="215" height="33" rx="6" fill="#193653" stroke="#588ab2"/>
+    <path d="M72 182h8l5 5v13H72z" fill="#a5f3fc"/>
+    <text x="97" y="195" fill="#f3f7ff" font-size="14">report.txt</text>
+    <rect x="638" y="174" width="207" height="33" rx="6" fill="none" stroke="#8877d2" stroke-dasharray="4 4"/>
+    <text x="653" y="195" fill="#c6baff" font-size="14">Visible landing area</text>
+    <path d="M251 171C335 62 498 38 638 173" fill="none" stroke="url(#flight)" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 8" marker-end="url(#arrow)"/>
+    <g transform="translate(458 88) rotate(13)">
+      <rect x="-20" y="-19" width="40" height="40" rx="10" fill="#22365e" stroke="#a9c7ff"/>
+      <path d="M-8 -11H3l6 6V12H-8z" fill="#c9efff"/><path d="M3 -11v6h6" fill="none" stroke="#4c83a5"/>
+    </g>
+    <g fill="#9db0d1" font-size="13"><text x="45" y="276">Pull back, then release toward the other window.</text></g>
+    <g fill="#152744" stroke="#375783"><rect x="617" y="258" width="106" height="27" rx="7"/><rect x="733" y="258" width="142" height="27" rx="7"/></g>
+    <g fill="#e1edff" font-size="12" font-weight="600" text-anchor="middle"><text x="670" y="276">ALT · COPY</text><text x="804" y="276">ALT + SHIFT · MOVE</text></g>
+  </g>
+</svg>

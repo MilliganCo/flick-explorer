@@ -29,7 +29,7 @@ sealed class SlingAim : Window {
         canvas.Children.Add(top);canvas.Children.Add(lower);canvas.Children.Add(marker);canvas.Children.Add(badge);
         if(move){
             moveTag=new Border{Background=new SolidColorBrush(Color.FromRgb(117,72,13)),CornerRadius=new CornerRadius(6),
-                Padding=new Thickness(8,4,8,4),Child=new TextBlock{Text="ПЕРЕМЕЩЕНИЕ",Foreground=Brushes.White,FontWeight=FontWeights.SemiBold}};
+                Padding=new Thickness(8,4,8,4),Child=new TextBlock{Text="MOVE",Foreground=Brushes.White,FontWeight=FontWeights.SemiBold}};
             canvas.Children.Add(moveTag);
         }
         SourceInitialized+=(_,_)=>Win.StyleOverlay(new WindowInteropHelper(this).Handle);
