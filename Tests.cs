@@ -1,0 +1,96 @@
+using System.IO;
+using System.Windows;
+namespace ExplorerFlick;
+static class Tests {
+    static void Check(bool ok, string name) { if (!ok) throw new Exception(name); }
+    public static string Run() {
+        var a = new Point(80,100); var b = new Point(250,100);
+        var targets = new[]{(1,new Rect(350,60,80,100)),(2,new Rect(480,60,80,100)),(3,new Rect(300,240,100,80))};
+        Check(Flick.Pick(a,b,targets)==1, "nearest intersection");
+        Check(Flick.Pick(a,new Point(510,105),targets)==2, "direct pointer target");
+        Check(Flick.Pick(b,a,targets)==null, "backwards rejected");
+        Check(Flick.Pick(a,new Point(88,100),targets)==null, "short rejected");
+        Check(Flick.Pick(a,b,new[]{(1,new Rect(1900,60,50,80))})==null, "far rejected");
+        Check(Flick.Pick(a,b,new[]{(1,new Rect(350,60,80,100)),(2,new Rect(350,60,80,100))})==null,"ambiguous windows rejected");
+        var overlap=new[]{(1,new Rect(350,60,100,100)),(2,new Rect(400,80,90,100))};
+        Check(Flick.PickVisible(a,new Point(420,110),overlap,2)==2,"visible window wins over hidden overlap");
+        Check(Flick.PickVisible(a,new Point(420,110),overlap,999)==null,"occluded drop is rejected");
+        var far=new[]{(7,new Rect(350,60,100,100))};
+        Check(Flick.Choose(a,b,new Vector(1.6,0),far,p=>p.X>=350&&p.X<=450?7:0)?.id==7,"flick momentum picks first visible ray hit");
+        Check(Flick.Choose(a,b,new Vector(.10,0),far,p=>7)==null,"slow release does not project");
+        Check(Flick.Choose(a,b,new Vector(1.6,0),far,p=>9)==null,"invisible projected target rejected");
+        Check(Flick.Choose(a,new Point(420,108),new Vector(.1,0),overlap,p=>2)?.id==2,"direct drop uses actual front window");
+        Check(Flick.Choose(a,b,new Vector(-2,0),far,p=>7)==null,"reverse momentum not projected");
+        var anchor=new Point(400,300); var pull=new Point(260,345);
+        var launch=Shot.FromPull(anchor,pull)!.Value;
+        Check(launch.At(0)==pull,"flight begins at the stretched pouch");
+        Check(launch.At(.10).X>pull.X && launch.At(.10).Y<pull.Y,"release flies opposite to the drag");
+        Check(launch.At(.7).Y>launch.At(.35).Y,"gravity bends the flight downward");
+        Check(Math.Abs((launch.At(.4).X-launch.At(.2).X)-(launch.At(.2).X-launch.At(0).X))<.001,"horizontal momentum stays constant");
+        var arena=new Rect(0,0,1400,1000);
+        var pane=new Rect(820,150,240,400);
+        int Visible(Point v)=>pane.Contains(v)?7:0;
+        Check(launch.Sweep(0,.65,arena,Visible)?.id==7,"flight enters visible window before deadline");
+        Check(launch.Sweep(0,.65,arena,_=>0)==null,"miss does not invent a destination");
+        Check(Shot.FromPull(anchor,anchor+new Vector(10,0))==null,"tiny pull cannot release a throw");
+        var steep=Shot.FromPull(anchor,anchor+new Vector(0,70))!.Value;
+        Check(steep.At(.10).Y<steep.At(0).Y,"vertical pull shoots upward");
+        var longPull=Shot.FromPull(anchor,anchor+new Vector(-300,0))!.Value;
+        var hugePull=Shot.FromPull(anchor,anchor+new Vector(-900,0))!.Value;
+        Check(longPull.At(0)==hugePull.At(0)&&longPull.At(.2)==hugePull.At(.2),"stretch and speed cap together");
+        var shortPull=Shot.FromPull(anchor,anchor+new Vector(-42,0))!.Value;
+        Check(longPull.At(.15).X-longPull.At(0).X>shortPull.At(.15).X-shortPull.At(0).X,"more stretch gives more speed");
+        Check(Shot.FromPull(anchor,new Point(double.NaN,0))==null,"invalid cursor is rejected");
+        var box=new Rect(0,0,640,380);
+        var bounce=new BouncePath(Shot.FromPull(new Point(180,100),new Point(320,115))!.Value,box);
+        var first=bounce.Frames.First(f=>f.Bump!=0);
+        Check(first.Bump.HasFlag(Edge.Wall)&&first.Point.X>=20,"left wall reflects inside screen");
+        int firstIndex=bounce.Frames.ToList().IndexOf(first);
+        Check(bounce.Frames[firstIndex+1].Point.X>first.Point.X,"shot moves away from the wall");
+        Check(Math.Abs(bounce.Frames[firstIndex+1].Velocity.X)<Math.Abs(bounce.Frames[firstIndex-1].Velocity.X),"wall absorbs energy");
+        Check(bounce.Frames.Any(f=>f.Bump.HasFlag(Edge.Floor)),"miss bounces off floor");
+        Check(bounce.Length>1.18 && bounce.Length<=4.2,"flight has bounded extended life");
+        Check(bounce.Frames.All(f=>box.Contains(f.Point)),"never escapes screen");
+        var after=bounce.Frames.Skip(firstIndex+10).First(f=>f.Point.X>90);
+        Check(bounce.Sweep(first.Time,after.Time+.01,p=>p.X>90?5:0)?.id==5,"visible hit after ricochet");
+        Check(bounce.Sweep(0,bounce.Length,_=>0)==null,"ricochet miss never sends");
+        string root=Path.Combine(Path.GetTempPath(),"ExplorerFlick-"+Guid.NewGuid().ToString("N"));
+        string src=Path.Combine(root,"source"), dst=Path.Combine(root,"target");
+        Directory.CreateDirectory(src); Directory.CreateDirectory(dst);
+        try {
+            var f=Path.Combine(src,"образец.txt"); File.WriteAllText(f,"abc");
+            Check(Flick.Copy(new[]{f},dst).Copied==1,"copy result");
+            var dest=Path.Combine(dst,Path.GetFileName(f));
+            Check(File.ReadAllText(dest)=="abc" && File.Exists(f),"data and original");
+            File.WriteAllText(f,"different");
+            var stem=Path.GetFileNameWithoutExtension(f);
+            var copy2=Path.Combine(dst,stem+" (2).txt");
+            var copy3=Path.Combine(dst,stem+" (3).txt");
+            Check(Flick.Copy(new[]{f},dst).Copied==1,"copy collision makes numbered copy");
+            Check(File.ReadAllText(dest)=="abc" && File.ReadAllText(copy2)=="different","copy collision preserves both contents");
+            Check(Flick.Copy(new[]{f},dst).Copied==1 && File.Exists(copy3),"repeated copy picks next free number");
+            Check(Flick.Copy(new[]{f},src).Skipped==1,"no self copy");
+            Check(Flick.Copy(new[]{src},dst).Failed==1,"reject directory");
+            var firstFile=Path.Combine(src,"move-one.txt");
+            var secondFile=Path.Combine(src,"move-two.txt");
+            File.WriteAllText(firstFile,"one");
+            File.WriteAllText(secondFile,"two");
+            Check(Flick.Move(new[]{firstFile,secondFile,firstFile},dst).Copied==2,"move two selected files only once");
+            Check(!File.Exists(firstFile)&&!File.Exists(secondFile),"move removes only moved originals");
+            Check(File.ReadAllText(Path.Combine(dst,"move-one.txt"))=="one"&&File.ReadAllText(Path.Combine(dst,"move-two.txt"))=="two","move preserves exact content");
+            Directory.CreateDirectory(Path.Combine(dst,stem+" (4).txt"));
+            var move5=Path.Combine(dst,stem+" (5).txt");
+            Check(Flick.Move(new[]{f},src).Skipped==1&&File.Exists(f),"no self move");
+            Check(Flick.Move(new[]{f},dst).Copied==1 && !File.Exists(f),"move collision removes only the successfully moved source");
+            Check(File.ReadAllText(dest)=="abc" && File.ReadAllText(copy2)=="different" &&
+                  File.ReadAllText(copy3)=="different" && File.ReadAllText(move5)=="different","move skips occupied names and preserves files");
+            Check(Directory.Exists(Path.Combine(dst,stem+" (4).txt")),"move must not overwrite a directory");
+            var bare=Path.Combine(src,"noextension");File.WriteAllText(bare,"payload");
+            File.WriteAllText(Path.Combine(dst,"noextension"),"original");
+            Check(Flick.Copy(new[]{bare},dst).Copied==1 && File.ReadAllText(Path.Combine(dst,"noextension (2)"))=="payload","no-extension collision");
+            Check(Flick.Move(new[]{src},dst).Failed==1,"move rejects directories");
+            Check(Flick.Move(new[]{Path.Combine(src,"missing.txt")},dst).Failed==1,"move rejects missing source");
+        } finally { Directory.Delete(root,true); }
+        return "PASS 49 tests";
+    }
+}
